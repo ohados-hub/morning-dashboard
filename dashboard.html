@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Morning Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-base:        #070d1a;
+      --bg-panel:       #0c1629;
+      --bg-panel-hover: #111e38;
+      --bg-texture:     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      --border:         #1a2e52;
+      --border-accent:  #1e3d6e;
+      --accent:         #2d6be4;
+      --accent-light:   #5b9cf6;
+      --accent-glow:    rgba(45, 107, 228, 0.18);
+      --text-primary:   #e2eaf8;
+      --text-secondary: #7b95c4;
+      --text-muted:     #3d5480;
+      --done-color:     #2a7a5a;
+      --tag-bg:         #0f2040;
+      --meet-color:     #34a853;
+      --zoom-color:     #2d8cff;
+      --shadow:         0 4px 24px rgba(0,0,0,0.45);
+      --radius:         14px;
+      --radius-sm:      8px;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-base);
+      background-image: var(--bg-texture);
+      color: var(--text-primary);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* ── Quote Bar ── */
+    #quote-bar {
+      text-align: center;
+      padding: 11px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(7,13,26,0.6);
+      min-height: 40px;
+    }
+
+    #quote-text {
+      font-size: 13px;
+      font-style: italic;
+      color: #f5c842;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+    }
+
+    #quote-author {
+      font-size: 11px;
+      color: #a8892a;
+      margin-left: 8px;
+      font-style: normal;
+    }
+
+    #quote-refresh-btn {
+      background: none;
+      border: none;
+      color: #a8892a;
+      font-size: 15px;
+      cursor: pointer;
+      margin-left: 10px;
+      vertical-align: middle;
+      opacity: 0.6;
+      transition: opacity 0.15s, transform 0.3s;
+      line-height: 1;
+    }
+    #quote-refresh-btn:hover { opacity: 1; }
+    #quote-refresh-btn.spinning { transform: rotate(360deg); }
+
+    /* ── Layout ── */
+    #app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 28px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(7, 13, 26, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: baseline;
+      gap: 18px;
+    }
+
+    .header-date {
+      font-size: 13px;
+      color: var(--text-secondary);
+      font-weight: 400;
+      letter-spacing: 0.02em;
+    }
+
+    .header-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    #day-started-badge {
+      display: none;
+      font-size: 12px;
+      color: var(--accent-light);
+      background: var(--accent-glow);
+      border: 1px solid rgba(45,107,228,0.3);
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-weight: 500;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #auth-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    #auth-btn:hover { background: #3a77f0; }
+    #auth-btn:active { transform: scale(0.97); }
+    #auth-btn.signed-in { background: transparent; border: 1px solid var(--border-accent); color: var(--text-secondary); }
+    #auth-btn.signed-in:hover { color: var(--text-primary); border-color: var(--accent); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto;
+      gap: 20px;
+      padding: 24px 28px 36px;
+      flex: 1;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* ── Panel Base ── */
+    .panel {
+      background: var(--bg-panel);
+      background-image: var(--bg-texture);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: border-color 0.2s;
+    }
+    .panel:hover { border-color: var(--border-accent); }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .panel-action {
+      font-size: 12px;
+      color: var(--accent-light);
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: background 0.15s;
+    }
+    .panel-action:hover { background: var(--accent-glow); }
+
+    /* ── Priority Panel (hero) ── */
+    #panel-priorities {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .priority-slot {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: rgba(255,255,255,0.025);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+    .priority-slot:focus-within {
+      border-color: var(--accent);
+      background: rgba(45,107,228,0.07);
+    }
+    .priority-slot.done {
+      opacity: 0.5;
+    }
+    .priority-slot.done .priority-input {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .priority-check {
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--border-accent);
+      border-radius: 50%;
+      flex-shrink: 0;
+      cursor: pointer;
+      position: relative;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .priority-check:checked {
+      background: var(--done-color);
+      border-color: var(--done-color);
+    }
+    .priority-check:checked::after {
+      content: '';
+      position: absolute;
+      left: 4px; top: 1px;
+      width: 6px; height: 10px;
+      border: 2px solid #fff;
+      border-top: none; border-left: none;
+      transform: rotate(45deg);
+    }
+
+    .priority-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      white-space: nowrap;
+      min-width: 56px;
+    }
+
+    .priority-num {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+      opacity: 0.35;
+      min-width: 22px;
+      line-height: 1;
+    }
+
+    .priority-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-primary);
+      caret-color: var(--accent-light);
+    }
+    .priority-input::placeholder { color: var(--text-muted); font-weight: 400; }
+
+    /* ── Calendar Panel ── */
+    #panel-calendar {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .event-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.02);
+      border: 1px solid transparent;
+      transition: border-color 0.15s, background 0.15s;
+      cursor: default;
+    }
+    .event-item:hover { border-color: var(--border); background: var(--bg-panel-hover); }
+
+    .event-time {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-light);
+      white-space: nowrap;
+      padding-top: 1px;
+      min-width: 52px;
+    }
+
+    .event-body { flex: 1; min-width: 0; }
+
+    .event-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .event-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      text-decoration: none;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .event-link.meet { color: var(--meet-color); background: rgba(52,168,83,0.1); }
+    .event-link.zoom { color: var(--zoom-color); background: rgba(45,140,255,0.1); }
+    .event-link:hover { filter: brightness(1.2); }
+
+    /* ── Gmail Panel ── */
+    #panel-gmail {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    .email-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.02);
+      border: 1px solid transparent;
+      text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .email-item:hover { border-color: var(--accent); background: var(--bg-panel-hover); }
+
+    .email-sender {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-light);
+      white-space: nowrap;
+      min-width: 110px;
+      max-width: 110px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding-top: 1px;
+    }
+
+    .email-body { flex: 1; min-width: 0; }
+
+    .email-subject {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .email-time {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      padding-top: 2px;
+    }
+
+    /* ── Open Loops Panel ── */
+    #panel-loops {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .loop-add-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .loop-input {
+      flex: 1;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .loop-input:focus { border-color: var(--accent); }
+    .loop-input::placeholder { color: var(--text-muted); }
+
+    .loop-add-btn {
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius-sm);
+      color: #fff;
+      width: 34px;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s;
+      padding-bottom: 2px;
+    }
+    .loop-add-btn:hover { background: #3a77f0; }
+
+    .loop-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .loop-list::-webkit-scrollbar { width: 4px; }
+    .loop-list::-webkit-scrollbar-track { background: transparent; }
+    .loop-list::-webkit-scrollbar-thumb { background: var(--border-accent); border-radius: 4px; }
+
+    .loop-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      transition: border-color 0.15s;
+    }
+    .loop-item:hover { border-color: var(--border); }
+    .loop-item.done .loop-text { text-decoration: line-through; color: var(--text-muted); }
+
+    .loop-check {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--border-accent);
+      border-radius: 4px;
+      flex-shrink: 0;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .loop-check:checked { background: var(--accent); border-color: var(--accent); }
+    .loop-check:checked::after {
+      content: '';
+      position: absolute;
+      left: 3px; top: 0px;
+      width: 5px; height: 9px;
+      border: 2px solid #fff;
+      border-top: none; border-left: none;
+      transform: rotate(45deg);
+    }
+
+    .loop-text {
+      flex: 1;
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+
+    .loop-delete {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 16px;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s;
+    }
+    .loop-item:hover .loop-delete { opacity: 1; }
+    .loop-delete:hover { color: #e05252; }
+
+    /* ── Empty / Loading states ── */
+    .state-msg {
+      text-align: center;
+      padding: 28px 0;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .state-msg .icon { font-size: 24px; display: block; margin-bottom: 6px; }
+
+    /* ── Spinner ── */
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 24px auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Modal ── */
+    #modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 9, 18, 0.88);
+      backdrop-filter: blur(6px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #modal-overlay.hidden { display: none; }
+
+    #modal {
+      background: var(--bg-panel);
+      background-image: var(--bg-texture);
+      border: 1px solid var(--border-accent);
+      border-radius: 18px;
+      padding: 36px 40px 32px;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+    }
+
+    .modal-eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-light);
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 28px;
+    }
+
+    .modal-slots { display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
+
+    .modal-slot {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.2s;
+    }
+    .modal-slot:focus-within { border-color: var(--accent); }
+
+    .modal-num {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent);
+      opacity: 0.5;
+      min-width: 20px;
+    }
+
+    .modal-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+      caret-color: var(--accent-light);
+    }
+    .modal-input::placeholder { color: var(--text-muted); font-weight: 400; }
+
+    .modal-btn {
+      width: 100%;
+      padding: 13px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      letter-spacing: 0.01em;
+    }
+    .modal-btn:hover { background: #3a77f0; }
+    .modal-btn:active { transform: scale(0.98); }
+
+    /* ── Scrollable panel body ── */
+    .panel-body {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      max-height: 320px;
+    }
+    .panel-body::-webkit-scrollbar { width: 4px; }
+    .panel-body::-webkit-scrollbar-track { background: transparent; }
+    .panel-body::-webkit-scrollbar-thumb { background: var(--border-accent); border-radius: 4px; }
+
+    /* ── Responsive ── */
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+      #panel-priorities, #panel-calendar, #panel-gmail, #panel-loops {
+        grid-column: 1; grid-row: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Priority Modal -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div class="modal-eyebrow">Good morning</div>
+    <div class="modal-title">What matters today?</div>
+    <div class="modal-sub">Set your 3 priorities before starting the day.</div>
+    <div class="modal-slots">
+      <div class="modal-slot">
+        <span class="modal-num">1</span>
+        <input class="modal-input" id="m-p1" type="text" placeholder="First priority…" maxlength="120" />
+      </div>
+      <div class="modal-slot">
+        <span class="modal-num">2</span>
+        <input class="modal-input" id="m-p2" type="text" placeholder="Second priority…" maxlength="120" />
+      </div>
+      <div class="modal-slot">
+        <span class="modal-num">3</span>
+        <input class="modal-input" id="m-p3" type="text" placeholder="Third priority…" maxlength="120" />
+      </div>
+    </div>
+    <button class="modal-btn" id="modal-start-btn">Start my day →</button>
+  </div>
+</div>
+
+<!-- App Shell -->
+<div id="app">
+  <header>
+    <div class="header-left">
+      <span class="header-title">Morning Dashboard</span>
+      <span class="header-date" id="header-date"></span>
+      <span id="day-started-badge"></span>
+    </div>
+    <div class="header-right">
+      <button id="auth-btn">Connect Google</button>
+    </div>
+  </header>
+
+  <div id="quote-bar"><span id="quote-text"></span><span id="quote-author"></span><button id="quote-refresh-btn" title="New quote">↻</button></div>
+
+  <main class="grid">
+    <!-- Panel 1: Priorities -->
+    <section class="panel" id="panel-priorities">
+      <div class="panel-header">
+        <span class="panel-title">Today's Priorities</span>
+        <button class="panel-action" id="reset-priorities-btn">Reset</button>
+      </div>
+      <div id="priorities-body">
+        <div class="priority-slot" id="slot-1">
+          <input type="checkbox" class="priority-check" data-idx="0" />
+          <span class="priority-num">1</span>
+          <input class="priority-input" type="text" placeholder="Priority 1…" data-idx="0" maxlength="120" />
+        </div>
+        <div class="priority-slot" id="slot-2">
+          <input type="checkbox" class="priority-check" data-idx="1" />
+          <span class="priority-num">2</span>
+          <input class="priority-input" type="text" placeholder="Priority 2…" data-idx="1" maxlength="120" />
+        </div>
+        <div class="priority-slot" id="slot-3">
+          <input type="checkbox" class="priority-check" data-idx="2" />
+          <span class="priority-num">3</span>
+          <input class="priority-input" type="text" placeholder="Priority 3…" data-idx="2" maxlength="120" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 2: Calendar -->
+    <section class="panel" id="panel-calendar">
+      <div class="panel-header">
+        <span class="panel-title">Today's Calendar</span>
+        <button class="panel-action" id="refresh-cal-btn">Refresh</button>
+      </div>
+      <div class="panel-body" id="calendar-body">
+        <div class="state-msg">
+          <span class="icon">📅</span>
+          Connect Google to see your events
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 3: Gmail -->
+    <section class="panel" id="panel-gmail">
+      <div class="panel-header">
+        <span class="panel-title">Inbox Triage</span>
+        <button class="panel-action" id="refresh-gmail-btn">Refresh</button>
+      </div>
+      <div class="panel-body" id="gmail-body">
+        <div class="state-msg">
+          <span class="icon">✉️</span>
+          Connect Google to see important emails
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 4: Open Loops -->
+    <section class="panel" id="panel-loops">
+      <div class="panel-header">
+        <span class="panel-title">Open Loops</span>
+        <button class="panel-action" id="clear-done-loops-btn">Clear done</button>
+      </div>
+      <div class="loop-add-row">
+        <input class="loop-input" id="loop-new-input" type="text" placeholder="Add an open loop…" maxlength="200" />
+        <button class="loop-add-btn" id="loop-add-btn" title="Add">+</button>
+      </div>
+      <div class="loop-list" id="loop-list"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────────────────
+const GOOGLE_CLIENT_ID = "773766497466-0unfsbb6nl263uqb67mdu2h22h2qdt6v.apps.googleusercontent.com";
+
+const SCOPES = [
+  "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/gmail.readonly"
+].join(" ");
+
+// ── Storage helpers ──────────────────────────────────────────────────────────
+const store = {
+  get: (k, fallback = null) => { try { const v = localStorage.getItem(k); return v !== null ? JSON.parse(v) : fallback; } catch { return fallback; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del: (k) => { try { localStorage.removeItem(k); } catch {} }
+};
+
+// ── State ────────────────────────────────────────────────────────────────────
+let accessToken = store.get("goog_access_token");
+let tokenExpiry  = store.get("goog_token_expiry", 0);
+
+function tokenValid() {
+  return accessToken && Date.now() < tokenExpiry;
+}
+
+// ── Date / Header ────────────────────────────────────────────────────────────
+function formatDate(d) {
+  return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+}
+
+function formatTime(d) {
+  return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+}
+
+document.getElementById("header-date").textContent = formatDate(new Date());
+
+// ── Day started badge ────────────────────────────────────────────────────────
+function showDayStarted(time) {
+  const badge = document.getElementById("day-started-badge");
+  badge.textContent = `Day started at ${time}`;
+  badge.style.display = "inline-flex";
+}
+
+// ── Priorities ───────────────────────────────────────────────────────────────
+const PRIO_KEY  = "priorities_v1";
+const PRIO_DONE = "priorities_done_v1";
+const PRIO_DATE = "priorities_date_v1";
+
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function loadPriorities() {
+  return store.get(PRIO_KEY, ["", "", ""]);
+}
+
+function loadPriorityDone() {
+  return store.get(PRIO_DONE, [false, false, false]);
+}
+
+function savePriority(idx, val) {
+  const p = loadPriorities();
+  p[idx] = val;
+  store.set(PRIO_KEY, p);
+}
+
+function savePriorityDone(idx, val) {
+  const d = loadPriorityDone();
+  d[idx] = val;
+  store.set(PRIO_DONE, d);
+}
+
+function applyPrioritiesToUI() {
+  const vals = loadPriorities();
+  const done = loadPriorityDone();
+  document.querySelectorAll(".priority-input").forEach((input, i) => {
+    input.value = vals[i] || "";
+  });
+  document.querySelectorAll(".priority-check").forEach((cb, i) => {
+    cb.checked = done[i] || false;
+    cb.closest(".priority-slot").classList.toggle("done", done[i]);
+  });
+}
+
+// wire priority inputs
+document.querySelectorAll(".priority-input").forEach(input => {
+  input.addEventListener("input", () => savePriority(+input.dataset.idx, input.value));
+});
+
+document.querySelectorAll(".priority-check").forEach(cb => {
+  cb.addEventListener("change", () => {
+    savePriorityDone(+cb.dataset.idx, cb.checked);
+    cb.closest(".priority-slot").classList.toggle("done", cb.checked);
+  });
+});
+
+document.getElementById("reset-priorities-btn").addEventListener("click", () => {
+  store.del(PRIO_KEY);
+  store.del(PRIO_DONE);
+  store.del(PRIO_DATE);
+  applyPrioritiesToUI();
+  showModal();
+});
+
+// ── Modal ────────────────────────────────────────────────────────────────────
+function showModal() {
+  const vals = loadPriorities();
+  ["m-p1","m-p2","m-p3"].forEach((id, i) => {
+    document.getElementById(id).value = vals[i] || "";
+  });
+  document.getElementById("modal-overlay").classList.remove("hidden");
+  document.getElementById("m-p1").focus();
+}
+
+function hideModal() {
+  document.getElementById("modal-overlay").classList.add("hidden");
+}
+
+document.getElementById("modal-start-btn").addEventListener("click", () => {
+  const vals = [
+    document.getElementById("m-p1").value.trim(),
+    document.getElementById("m-p2").value.trim(),
+    document.getElementById("m-p3").value.trim()
+  ];
+  store.set(PRIO_KEY, vals);
+  store.set(PRIO_DATE, todayStr());
+  applyPrioritiesToUI();
+  hideModal();
+  showDayStarted(formatTime(new Date()));
+});
+
+// allow Enter key to move between modal fields
+["m-p1","m-p2","m-p3"].forEach((id, i, arr) => {
+  document.getElementById(id).addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      if (i < arr.length - 1) document.getElementById(arr[i+1]).focus();
+      else document.getElementById("modal-start-btn").click();
+    }
+  });
+});
+
+// Determine on load: show modal if no priorities set today
+function initPriorities() {
+  const savedDate = store.get(PRIO_DATE);
+  const vals = loadPriorities();
+  const hasAny = vals.some(v => v && v.trim());
+
+  applyPrioritiesToUI();
+
+  if (!hasAny || savedDate !== todayStr()) {
+    showModal();
+  } else {
+    const startTime = store.get("day_started_time");
+    if (startTime) showDayStarted(startTime);
+    else {
+      const t = formatTime(new Date());
+      store.set("day_started_time", t);
+      showDayStarted(t);
+    }
+  }
+}
+
+// also persist day started time on modal dismiss
+document.getElementById("modal-start-btn").addEventListener("click", () => {
+  const t = formatTime(new Date());
+  store.set("day_started_time", t);
+}, true);
+
+// ── Open Loops ───────────────────────────────────────────────────────────────
+const LOOPS_KEY = "open_loops_v1";
+
+function loadLoops() { return store.get(LOOPS_KEY, []); }
+function saveLoops(loops) { store.set(LOOPS_KEY, loops); }
+
+function renderLoops() {
+  const loops = loadLoops();
+  const list = document.getElementById("loop-list");
+  list.innerHTML = "";
+  if (!loops.length) {
+    list.innerHTML = '<div class="state-msg" style="padding:16px 0"><span class="icon">✓</span>No open loops</div>';
+    return;
+  }
+  loops.forEach((item, i) => {
+    const div = document.createElement("div");
+    div.className = "loop-item" + (item.done ? " done" : "");
+    div.innerHTML = `
+      <input type="checkbox" class="loop-check" ${item.done ? "checked" : ""} data-idx="${i}" />
+      <span class="loop-text">${escHtml(item.text)}</span>
+      <button class="loop-delete" data-idx="${i}" title="Remove">×</button>
+    `;
+    div.querySelector(".loop-check").addEventListener("change", e => {
+      const loops = loadLoops();
+      loops[i].done = e.target.checked;
+      saveLoops(loops);
+      renderLoops();
+    });
+    div.querySelector(".loop-delete").addEventListener("click", () => {
+      const loops = loadLoops();
+      loops.splice(i, 1);
+      saveLoops(loops);
+      renderLoops();
+    });
+    list.appendChild(div);
+  });
+}
+
+function addLoop(text) {
+  if (!text.trim()) return;
+  const loops = loadLoops();
+  loops.push({ text: text.trim(), done: false });
+  saveLoops(loops);
+  renderLoops();
+}
+
+document.getElementById("loop-add-btn").addEventListener("click", () => {
+  const inp = document.getElementById("loop-new-input");
+  addLoop(inp.value);
+  inp.value = "";
+  inp.focus();
+});
+
+document.getElementById("loop-new-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    addLoop(e.target.value);
+    e.target.value = "";
+  }
+});
+
+document.getElementById("clear-done-loops-btn").addEventListener("click", () => {
+  const loops = loadLoops().filter(l => !l.done);
+  saveLoops(loops);
+  renderLoops();
+});
+
+function escHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+// ── Google OAuth (GIS) ───────────────────────────────────────────────────────
+let tokenClient;
+
+function initGoogleAuth() {
+  if (!window.google) {
+    setTimeout(initGoogleAuth, 300);
+    return;
+  }
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: SCOPES,
+    callback: (resp) => {
+      if (resp.error) { console.error("OAuth error", resp); return; }
+      accessToken = resp.access_token;
+      tokenExpiry = Date.now() + (resp.expires_in - 60) * 1000;
+      store.set("goog_access_token", accessToken);
+      store.set("goog_token_expiry", tokenExpiry);
+      updateAuthBtn(true);
+      fetchAll();
+    }
+  });
+
+  updateAuthBtn(tokenValid());
+  if (tokenValid()) fetchAll();
+}
+
+function updateAuthBtn(signedIn) {
+  const btn = document.getElementById("auth-btn");
+  if (signedIn) {
+    btn.textContent = "Google Connected ✓";
+    btn.className = "signed-in";
+    btn.onclick = () => {
+      store.del("goog_access_token");
+      store.del("goog_token_expiry");
+      accessToken = null;
+      updateAuthBtn(false);
+      resetGooglePanels();
+    };
+  } else {
+    btn.textContent = "Connect Google";
+    btn.className = "";
+    btn.onclick = () => tokenClient.requestAccessToken({ prompt: "consent" });
+  }
+}
+
+function resetGooglePanels() {
+  document.getElementById("calendar-body").innerHTML = '<div class="state-msg"><span class="icon">📅</span>Connect Google to see your events</div>';
+  document.getElementById("gmail-body").innerHTML = '<div class="state-msg"><span class="icon">✉️</span>Connect Google to see important emails</div>';
+}
+
+async function gFetch(url) {
+  const resp = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.json();
+}
+
+// ── Calendar ─────────────────────────────────────────────────────────────────
+async function fetchCalendar() {
+  const body = document.getElementById("calendar-body");
+  body.innerHTML = '<div class="spinner"></div>';
+
+  try {
+    const now   = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+    const end   = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString();
+
+    const data = await gFetch(
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events?` +
+      `timeMin=${encodeURIComponent(start)}&timeMax=${encodeURIComponent(end)}` +
+      `&singleEvents=true&orderBy=startTime&maxResults=20`
+    );
+
+    const events = (data.items || []).filter(e => e.status !== "cancelled");
+
+    if (!events.length) {
+      body.innerHTML = '<div class="state-msg"><span class="icon">✓</span>No events today</div>';
+      return;
+    }
+
+    body.innerHTML = "";
+    events.forEach(ev => {
+      const start = ev.start?.dateTime ? new Date(ev.start.dateTime) : null;
+      const timeStr = start ? formatTime(start) : "All day";
+
+      // detect video links
+      const desc  = (ev.description || "") + (ev.hangoutLink || "");
+      const loc   = ev.location || "";
+      let link = null, linkClass = "";
+
+      if (ev.hangoutLink) {
+        link = ev.hangoutLink; linkClass = "meet";
+      } else {
+        const zoomMatch = (desc + loc).match(/https:\/\/[\w.]*zoom\.us\/[^\s"<]*/);
+        if (zoomMatch) { link = zoomMatch[0]; linkClass = "zoom"; }
+        const meetMatch = (desc + loc).match(/https:\/\/meet\.google\.com\/[^\s"<]*/);
+        if (meetMatch && !link) { link = meetMatch[0]; linkClass = "meet"; }
+      }
+
+      const div = document.createElement("div");
+      div.className = "event-item";
+      div.innerHTML = `
+        <span class="event-time">${escHtml(timeStr)}</span>
+        <div class="event-body">
+          <div class="event-title">${escHtml(ev.summary || "Untitled")}</div>
+          ${link ? `<a class="event-link ${linkClass}" href="${escHtml(link)}" target="_blank" rel="noopener">${linkClass === "meet" ? "▷ Meet" : "▷ Zoom"}</a>` : ""}
+        </div>
+      `;
+      body.appendChild(div);
+    });
+  } catch (e) {
+    body.innerHTML = `<div class="state-msg"><span class="icon">⚠</span>Could not load calendar<br><small>${e.message}</small></div>`;
+  }
+}
+
+// ── Gmail ─────────────────────────────────────────────────────────────────────
+async function fetchGmail() {
+  const body = document.getElementById("gmail-body");
+  body.innerHTML = '<div class="spinner"></div>';
+
+  try {
+    const since24h = Math.floor((Date.now() - 86400000) / 1000);
+    const q = `is:unread is:important after:${since24h}`;
+
+    const listData = await gFetch(
+      `https://gmail.googleapis.com/gmail/v1/users/me/messages?` +
+      `q=${encodeURIComponent(q)}&maxResults=15`
+    );
+
+    const msgs = listData.messages || [];
+
+    if (!msgs.length) {
+      body.innerHTML = '<div class="state-msg"><span class="icon">✓</span>No important unread emails</div>';
+      return;
+    }
+
+    // fetch metadata for each
+    const details = await Promise.all(msgs.map(m =>
+      gFetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`)
+    ));
+
+    body.innerHTML = "";
+    details.forEach(msg => {
+      const headers = {};
+      (msg.payload?.headers || []).forEach(h => { headers[h.name] = h.value; });
+
+      const from    = parseFrom(headers["From"] || "Unknown");
+      const subject = headers["Subject"] || "(no subject)";
+      const date    = headers["Date"] ? new Date(headers["Date"]) : null;
+      const timeStr = date ? relativeTime(date) : "";
+      const gmailUrl = `https://mail.google.com/mail/u/0/#inbox/${msg.id}`;
+
+      const a = document.createElement("a");
+      a.className = "email-item";
+      a.href = gmailUrl;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.innerHTML = `
+        <span class="email-sender">${escHtml(from)}</span>
+        <div class="email-body">
+          <div class="email-subject">${escHtml(subject)}</div>
+        </div>
+        <span class="email-time">${escHtml(timeStr)}</span>
+      `;
+      body.appendChild(a);
+    });
+  } catch (e) {
+    body.innerHTML = `<div class="state-msg"><span class="icon">⚠</span>Could not load email<br><small>${e.message}</small></div>`;
+  }
+}
+
+function parseFrom(raw) {
+  const m = raw.match(/^"?([^"<]+)"?\s*</);
+  return m ? m[1].trim() : raw.replace(/<.*>/, "").trim() || raw;
+}
+
+function relativeTime(date) {
+  const diff = Date.now() - date.getTime();
+  const h = Math.floor(diff / 3600000);
+  if (h < 1) return `${Math.floor(diff / 60000)}m ago`;
+  if (h < 24) return `${h}h ago`;
+  return formatDate(date).split(",")[0];
+}
+
+// ── Fetch all ────────────────────────────────────────────────────────────────
+function fetchAll() {
+  fetchCalendar();
+  fetchGmail();
+}
+
+document.getElementById("refresh-cal-btn").addEventListener("click", () => {
+  if (!tokenValid()) return;
+  fetchCalendar();
+});
+
+document.getElementById("refresh-gmail-btn").addEventListener("click", () => {
+  if (!tokenValid()) return;
+  fetchGmail();
+});
+
+// ── Quote of the Day ─────────────────────────────────────────────────────────
+const QUOTES = [
+  { q: "The secret of getting ahead is getting started.", a: "Mark Twain" },
+  { q: "It is not the mountain we conquer, but ourselves.", a: "Edmund Hillary" },
+  { q: "Focus on being productive instead of busy.", a: "Tim Ferriss" },
+  { q: "What you do today can improve all your tomorrows.", a: "Ralph Marston" },
+  { q: "The key is not to prioritize what's on your schedule, but to schedule your priorities.", a: "Stephen Covey" },
+  { q: "Done is better than perfect.", a: "Sheryl Sandberg" },
+  { q: "Clarity about what matters provides clarity about what does not.", a: "Cal Newport" },
+  { q: "Your work is going to fill a large part of your life. Do what you believe is great work.", a: "Steve Jobs" },
+  { q: "Plans are nothing; planning is everything.", a: "Dwight Eisenhower" },
+  { q: "The most important thing is to try and inspire people so that they can be great in whatever they want to do.", a: "Kobe Bryant" },
+  { q: "Every morning you have two choices: continue to sleep with your dreams, or wake up and chase them.", a: "Unknown" },
+  { q: "Small deeds done are better than great deeds planned.", a: "Peter Marshall" },
+  { q: "You don't have to be great to start, but you have to start to be great.", a: "Zig Ziglar" },
+  { q: "The way to get started is to quit talking and begin doing.", a: "Walt Disney" },
+  { q: "Do the hard jobs first. The easy jobs will take care of themselves.", a: "Dale Carnegie" },
+  { q: "Concentrate all your thoughts upon the work at hand.", a: "Alexander Graham Bell" },
+  { q: "Either you run the day, or the day runs you.", a: "Jim Rohn" },
+  { q: "Your time is limited. Don't waste it living someone else's life.", a: "Steve Jobs" },
+  { q: "Productivity is never an accident. It is the result of a commitment to excellence.", a: "Paul J. Meyer" },
+  { q: "The difference between successful people and others is how long they spend time feeling sorry for themselves.", a: "Barbara Corcoran" },
+  { q: "If you spend too much time thinking about a thing, you'll never get it done.", a: "Bruce Lee" },
+  { q: "Think big, start small, act now.", a: "Robin Sharma" },
+  { q: "A year from now you may wish you had started today.", a: "Karen Lamb" },
+  { q: "It's not about having time. It's about making time.", a: "Unknown" },
+  { q: "The secret is not to prioritize what's on your schedule, but schedule your priorities.", a: "Stephen Covey" },
+  { q: "Success is the sum of small efforts repeated day in and day out.", a: "Robert Collier" },
+  { q: "You will never find time for anything. You must make it.", a: "Charles Buxton" },
+  { q: "One day or day one. You decide.", a: "Unknown" },
+  { q: "Discipline is choosing between what you want now and what you want most.", a: "Abraham Lincoln" },
+  { q: "Great things are not done by impulse, but by a series of small things brought together.", a: "Vincent van Gogh" },
+  { q: "The man who moves a mountain begins by carrying away small stones.", a: "Confucius" },
+  { q: "Start where you are. Use what you have. Do what you can.", a: "Arthur Ashe" },
+  { q: "Simplicity is the ultimate sophistication.", a: "Leonardo da Vinci" },
+  { q: "If everything is important, then nothing is.", a: "Patrick Lencioni" },
+  { q: "Work hard in silence, let success make the noise.", a: "Frank Ocean" },
+];
+
+function getDailyQuote() {
+  const dayIndex = Math.floor(Date.now() / 86400000);
+  return QUOTES[dayIndex % QUOTES.length];
+}
+
+function fetchQuote(forceRandom = false) {
+  const btn = document.getElementById("quote-refresh-btn");
+  btn.classList.add("spinning");
+
+  let quote;
+  if (forceRandom) {
+    const current = document.getElementById("quote-text").textContent.replace(/^"|"$/g, "");
+    const pool = QUOTES.filter(q => q.q !== current);
+    quote = pool[Math.floor(Math.random() * pool.length)];
+  } else {
+    quote = getDailyQuote();
+  }
+
+  renderQuote(quote.q, quote.a);
+  setTimeout(() => btn.classList.remove("spinning"), 300);
+}
+
+document.getElementById("quote-refresh-btn").addEventListener("click", () => fetchQuote(true));
+
+function renderQuote(q, a) {
+  document.getElementById("quote-text").textContent = `"${q}"`;
+  document.getElementById("quote-author").textContent = a ? `— ${a}` : "";
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+initPriorities();
+renderLoops();
+initGoogleAuth();
+fetchQuote();
+</script>
+</body>
+</html>
